@@ -10,7 +10,7 @@ The TypeScript client SDK provides a simple interface for sending events to Slun
 Install the SDK using npm:
 
 ```bash
-npm install @slung/client
+npm install @slunghq/client
 ```
 
 ## Quick Start
@@ -18,7 +18,7 @@ npm install @slung/client
 Connect to Slung and send events:
 
 ```typescript
-import { SlungClient } from "@slung/client";
+import { SlungClient } from "@slunghq/client";
 
 const client = new SlungClient("ws://127.0.0.1:2077");
 await client.connect();
@@ -38,7 +38,7 @@ client.close();
 For testing and development, use the built-in simulated stream:
 
 ```typescript
-import { SlungClient } from "@slung/client";
+import { SlungClient } from "@slunghq/client";
 
 const client = new SlungClient();
 await client.connect();
@@ -98,7 +98,7 @@ import {
   encodeEventBinary,
   decodeEventBinary,
   nowUnixMicros
-} from "@slung/client";
+} from "@slunghq/client";
 
 // Get current timestamp in microseconds
 const timestamp = nowUnixMicros();

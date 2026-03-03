@@ -19,7 +19,7 @@ pnpm install
 ### Quick Start
 
 ```typescript
-import { SlungClient } from "@slung/client";
+import { SlungClient } from "@slunghq/client";
 
 const client = new SlungClient("ws://127.0.0.1:2077");
 await client.connect();
@@ -80,7 +80,7 @@ type SlungEvent = {
 #### Timestamp Helpers
 
 ```typescript
-import { nowUnixMicros } from "@slung/client";
+import { nowUnixMicros } from "@slunghq/client";
 
 const timestamp = nowUnixMicros(); // Current time in microseconds
 ```
@@ -136,7 +136,7 @@ pnpm run example:simulated
 #### Manual Event Sending
 
 ```typescript
-import { SlungClient, nowUnixMicros } from "@slung/client";
+import { SlungClient, nowUnixMicros } from "@slunghq/client";
 
 const client = new SlungClient();
 await client.connect();
@@ -161,7 +161,7 @@ client.sendEvent({
 #### High-Throughput Ingestion
 
 ```typescript
-import { SlungClient, nowUnixMicros } from "@slung/client";
+import { SlungClient, nowUnixMicros } from "@slunghq/client";
 
 const client = new SlungClient();
 await client.connect();
@@ -238,7 +238,7 @@ function encodeFromBuffers(
 You can also import encoding functions directly:
 
 ```typescript
-import { encodeEventBinary, createEventBinaryEncoder } from "@slung/client";
+import { encodeEventBinary, createEventBinaryEncoder } from "@slunghq/client";
 
 // One-off encoding
 const buffer = encodeEventBinary({
@@ -282,7 +282,7 @@ pnpm run example:benchmark -- --duration 30 --batch 2000 --series temp --tags se
 ### Error Handling
 
 ```typescript
-import { SlungClient } from "@slung/client";
+import { SlungClient } from "@slunghq/client";
 
 const client = new SlungClient();
 

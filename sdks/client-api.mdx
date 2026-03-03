@@ -22,7 +22,7 @@ Create a new SlungClient instance.
 #### Example
 
 ```typescript
-import { SlungClient } from "@slung/client";
+import { SlungClient } from "@slunghq/client";
 
 const client = new SlungClient("ws://127.0.0.1:2077");
 ```
@@ -93,7 +93,7 @@ Throws an error if the WebSocket is not connected. Call `connect()` first.
 #### Example
 
 ```typescript
-import { nowUnixMicros } from "@slung/client";
+import { nowUnixMicros } from "@slunghq/client";
 
 client.sendEvent({
   value: 23.5,
@@ -206,7 +206,7 @@ Current time as microseconds since Unix epoch.
 #### Example
 
 ```typescript
-import { nowUnixMicros } from "@slung/client";
+import { nowUnixMicros } from "@slunghq/client";
 
 const timestamp = nowUnixMicros();
 console.log(timestamp); // e.g., 1709481234567890
@@ -233,7 +233,7 @@ Buffer containing the encoded event data.
 #### Example
 
 ```typescript
-import { encodeEventBinary } from "@slung/client";
+import { encodeEventBinary } from "@slunghq/client";
 
 const buffer = encodeEventBinary({
   timestamp: Date.now() * 1000,
@@ -289,7 +289,7 @@ Encoder function that takes `(timestamp, value)` and returns an encoded Buffer.
 #### Example
 
 ```typescript
-import { createEventBinaryEncoder } from "@slung/client";
+import { createEventBinaryEncoder } from "@slunghq/client";
 
 const encode = createEventBinaryEncoder("temp", ["sensor=1", "env=prod"]);
 
