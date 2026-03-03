@@ -1,0 +1,98 @@
+---
+title: Workflow Overview
+description: Build real-time stream processing workflows with WebAssembly
+---
+
+Slung workflows are WebAssembly modules that process time-series data in real-time. They enable you to query live streams, aggregate historical data, and send results to external systems via HTTP or WebSocket.
+
+## Architecture
+
+Workflows run inside the Slung runtime as WASM modules. The runtime provides host functions for:
+
+- **Live queries**: Subscribe to streaming aggregates
+- **Historical queries**: Query aggregated historical data
+- **Writeback**: Send results to WebSocket clients or HTTP endpoints
+- **Event ingestion**: Write events back to Slung
+
+## Host Functions
+
+The Slung runtime exposes these host functions to WASM workflows:
+
+```rust
+extern "C" {
+    fn u_query_live(filter_ptr: usize) -> u64;
+    fn u_query_history(filter_ptr: usize) -> f64;
+    fn u_poll_handle(handle_ptr: u64) -> usize;
+    fn u_free_handle(handle_ptr: u64) -> u32;
+    fn u_write_event(timestamp_ptr: usize, value_ptr: usize, tags_ptr: usize) -> u32;
+    fn u_writeback_ws(producer_ptr: u64, data_ptr: usize) -> u32;
+    fn u_writeback_http(url_ptr: usize, data_ptr: usize, method_ptr: u32) -> usize;
+}
+```
+
+## Query Syntax
+
+All queries use the format:
+
+```
+OP:SERIES:[TAGS]:[RANGE]
+```
+
+- **OP**: `AVG`, `MIN`, `MAX`, `SUM`, `COUNT`
+- **SERIES**: Time series name
+- **TAGS**: Filter using `AND`, `OR`, `NOT` operators
+- **RANGE**: Optional time range (e.g., `[1h]`, `[1609459200000000,1609545600000000]`)
+
+### Examples
+
+```
+AVG:temp:[sensor=1]
+SUM:requests:[status=200,method=GET]:[1h]
+MAX:cpu:[host=prod AND region=us-west]
+```
+
+## Workflow Lifecycle
+
+1. **Initialize**: Set up query handles and state
+2. **Poll**: Continuously poll handles for new events
+3. **Process**: Execute business logic on incoming events
+4. **Writeback**: Send results to destinations
+5. **Cleanup**: Free handles when done
+
+## Event Structure
+
+Events returned by the runtime have this structure:
+
+```rust
+pub struct Event {
+    pub timestamp: i64,      // Unix timestamp in microseconds
+    pub value: f64,          // Aggregated numeric value
+    pub tags: Vec<String>,   // Event tags
+    pub producers: Vec<u64>, // Producer connection IDs
+}
+```
+
+## Use Cases
+
+- Real-time alerting and anomaly detection
+- Stream processing and transformation
+- Metric aggregation and downsampling
+- Multi-stream correlation
+- Event-driven automation
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Getting Started" icon="rocket" href="/workflows/getting-started">
+    Build your first workflow with the Rust SDK
+  </Card>
+  <Card title="Live Queries" icon="stream" href="/workflows/live-queries">
+    Subscribe to real-time stream updates
+  </Card>
+  <Card title="Historical Queries" icon="clock" href="/workflows/historical-queries">
+    Query aggregated historical data
+  </Card>
+  <Card title="Writeback" icon="arrow-up-right-from-square" href="/workflows/writeback">
+    Send results to external systems
+  </Card>
+</CardGroup>

@@ -1,0 +1,157 @@
+---
+title: "Introduction to Slung"
+description: "Real-time stream processing platform for temporal data with full historical context"
+---
+
+## Overview
+
+Slung is a high-performance stream processing platform designed for temporal data with full historical context. It enables you to write real-time functions that compute over data streams while maintaining access to complete historical data.
+
+Built with Zig for maximum performance, Slung processes millions of events per second with minimal memory overhead (8.7MB per 1M events) and sub-millisecond query latencies.
+
+<Note>
+  **Hardware Requirements**: 1 GB RAM minimum, 1 CPU core, and storage for your data
+</Note>
+
+<Warning>
+  This project is currently in active development (WIP) and is not ready for production use.
+</Warning>
+
+## Key Features
+
+<CardGroup cols={2}>
+  <Card title="TSM Tree Storage" icon="database">
+    Efficient time-series storage using TSM tree with Gorilla encoding, achieving 9.12 bytes per data point with skip list cache and Bloom filters.
+  </Card>
+  
+  <Card title="Real-time Ingestion" icon="bolt">
+    WebSocket-based streaming ingestion with non-blocking channels, processing over 1.2M writes per second.
+  </Card>
+  
+  <Card title="Query DSL" icon="magnifying-glass">
+    Expressive query language with aggregations (AVG, SUM, MIN, MAX, COUNT), tag-based filtering with boolean logic (AND, OR, NOT), and flexible time ranges.
+  </Card>
+  
+  <Card title="WASM Workflows" icon="microchip">
+    Execute custom workflows written in Rust and compiled to WebAssembly with live query subscriptions and HTTP/WebSocket writeback.
+  </Card>
+  
+  <Card title="Full Historical Context" icon="clock-rotate-left">
+    Query both real-time streams and historical data with unified query interface.
+  </Card>
+  
+  <Card title="High Performance" icon="gauge-high">
+    Sub-millisecond query latencies (avg 49.99ms for 1M points), efficient compression, and minimal memory footprint.
+  </Card>
+</CardGroup>
+
+## Performance Benchmarks
+
+Real-world performance on i5-10210U with SAMSUNG MZVLB256HAHQ-000H1 (ReleaseFast):
+
+```text
+Ingestion:
+- 1 billion events in 772.57s
+- Write latency: 772ns per event
+- Throughput: 1,295,336 events/sec
+- Peak memory: 575 MiB
+- Storage: 9.12 bytes per point
+
+Querying:
+- Range query (1M points): avg 159.87ms
+- Query latency: avg 49.99μs per point
+```
+
+## Get Started
+
+Begin your journey with Slung by following these guides:
+
+<CardGroup cols={3}>
+  <Card 
+    title="Quickstart" 
+    icon="rocket" 
+    href="/quickstart"
+  >
+    Get Slung running in minutes with a complete working example
+  </Card>
+  
+  <Card 
+    title="Installation" 
+    icon="download" 
+    href="/installation"
+  >
+    Build Slung from source using Zig and Nix
+  </Card>
+  
+  <Card 
+    title="Core Concepts" 
+    icon="book" 
+    href="/concepts/overview"
+  >
+    Learn about data model, TSM tree, and workflows
+  </Card>
+</CardGroup>
+
+## Architecture Highlights
+
+### TSM Tree Storage Engine
+
+The TSM (Time-Structured Merge) tree provides efficient storage for time-series data:
+
+- **Cache**: Skip list for in-memory writes
+- **Disk entries**: Gorilla/delta encoding for compression
+- **AMQ filters**: Bloom filters for fast lookups
+- **Multi-level compaction**: Planned for future releases
+
+### Stream Pipeline
+
+Non-blocking WebSocket channels with stream rx/tx pool manager for high-throughput ingestion:
+
+- Multiple concurrent connections
+- Binary protocol for minimal overhead
+- Automatic connection lifecycle management
+
+### Query Engine
+
+Parallel query execution with async iterators:
+
+- Real-time and historical queries
+- Tag-based filtering with boolean operators
+- Time range support with relative units
+- Aggregation operations (AVG, SUM, MIN, MAX, COUNT)
+
+### WASM Runtime
+
+Execute custom workflows with full access to Slung's capabilities:
+
+- Host functions for querying data
+- Life cycle manager
+- HTTP and WebSocket writeback
+
+## Use Cases
+
+- **Real-time monitoring**: Track metrics with live aggregations and alerts
+- **Anomaly detection**: Analyze patterns across historical and real-time data
+- **IoT data processing**: Ingest and process sensor data streams
+- **Time-series analytics**: Complex queries over temporal data
+- **Custom workflows**: React to events with WASM-based logic
+
+## Next Steps
+
+<Steps>
+  <Step title="Install Slung">
+    Follow the [installation guide](/installation) to build Slung from source
+  </Step>
+  
+  <Step title="Run the Quickstart">
+    Complete the [quickstart tutorial](/quickstart) to send your first events
+  </Step>
+  
+  <Step title="Explore Core Concepts">
+    Learn about the [data model](/concepts/data-model) and [query syntax](/querying/query-syntax)
+  </Step>
+  
+  <Step title="Build Workflows">
+    Create custom workflows with the [Rust SDK](/workflows/getting-started)
+  </Step>
+</Steps>

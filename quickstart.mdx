@@ -1,80 +1,395 @@
 ---
 title: "Quickstart"
-description: "Start building awesome documentation in minutes"
+description: "Get Slung running in minutes and send your first events"
 ---
 
-## Get started in three steps
+## Overview
 
-Get your documentation site running locally and make your first customization.
+This guide will walk you through installing Slung, starting the server, sending events, and querying data. You'll have a working setup in under 10 minutes.
 
-### Step 1: Set up your local environment
+## Prerequisites
 
-<AccordionGroup>
-  <Accordion icon="copy" title="Clone your docs locally">
-    During the onboarding process, you created a GitHub repository with your docs content if you didn't already have one. You can find a link to this repository in your [dashboard](https://dashboard.mintlify.com).
+Before you begin, ensure you have:
+
+- [Zig](https://ziglang.org/) compiler installed
+- [Nix](https://nixos.org/) package manager installed
+- At least 1 GB of RAM
+- Node.js and npm/pnpm (for the TypeScript client)
+
+<Tip>
+  See the [installation guide](/installation) for detailed setup instructions.
+</Tip>
+
+## Step 1: Build and Start Slung
+
+<Steps>
+  <Step title="Clone the repository">
+    ```bash
+    git clone https://github.com/slunghq/slung
+    cd slung
+    ```
+  </Step>
+
+  <Step title="Build the server">
+    Build Slung with optimizations:
     
-    To clone the repository locally so that you can make and preview changes to your docs, follow the [Cloning a repository](https://docs.github.com/en/repositories/creating-and-managing-repositories/cloning-a-repository) guide in the GitHub docs.
-  </Accordion>
-  <Accordion icon="rectangle-terminal" title="Start the preview server">
-    1. Install the Mintlify CLI: `npm i -g mint`
-    2. Navigate to your docs directory and run: `mint dev`
-    3. Open `http://localhost:3000` to see your docs live!
+    ```bash
+    nix develop -c zig build --release=fast
+    cp ./zig-out/bin/slung .
+    ```
     
-    <Tip>Your preview updates automatically as you edit files.</Tip>
-  </Accordion>
-</AccordionGroup>
+    This creates an optimized binary in the current directory.
+  </Step>
 
-### Step 2: Deploy your changes
-
-<AccordionGroup>
-  <Accordion icon="github" title="Install our GitHub app">
-    Install the Mintlify GitHub app from your [dashboard](https://dashboard.mintlify.com/settings/organization/github-app).
+  <Step title="Start the server">
+    Run Slung on the default port (2077):
     
-    Our GitHub app automatically deploys your changes to your docs site, so you don't need to manage deployments yourself.
-</Accordion>
-<Accordion icon="palette" title="Update your site name and colors">
-    For a first change, let's update the name and colors of your docs site.
+    ```bash
+    ./slung
+    ```
+    
+    You should see:
+    
+    ```text
+    Slung server listening on http://0.0.0.0:2077
+    ```
+    
+    <Note>
+      The server accepts WebSocket connections at `ws://localhost:2077/` and provides a health check endpoint at `http://localhost:2077/health`.
+    </Note>
+  </Step>
+</Steps>
 
-    1. Open `docs.json` in your editor.
-    2. Change the `"name"` field to your project name.
-    3. Update the `"colors"` to match your brand.
-    4. Save and see your changes instantly at `http://localhost:3000`.
+## Step 2: Send Events with TypeScript Client
 
-    <Tip>Try changing the primary color to see an immediate difference!</Tip>
-  </Accordion>
-</AccordionGroup>
+Now let's send some events to Slung using the official TypeScript client SDK.
 
-### Step 3: Go live
+<Steps>
+  <Step title="Install the client SDK">
+    In a new terminal, navigate to the client SDK directory:
+    
+    ```bash
+    cd sdks/client/typescript
+    pnpm install
+    ```
+  </Step>
 
-<Accordion icon="rocket" title="Publish your docs">
-  1. Commit and push your changes.
-  2. Your docs will update and be live in moments!
-</Accordion>
+  <Step title="Run the simulated stream example">
+    Start sending simulated temperature events:
+    
+    ```bash
+    pnpm run example:simulated
+    ```
+    
+    This sends events every 10ms with these tags:
+    
+    ```text
+    series: temp
+    tags: ["sensor=1", "env=dev", "service=api"]
+    value: random float around 90 with ±1.2 jitter
+    ```
+  </Step>
 
-## Next steps
+  <Step title="View the output">
+    You should see:
+    
+    ```text
+    connected to slung websocket
+    sending simulated events every 10ms
+    ```
+    
+    The client is now streaming events to Slung. Leave it running for the next steps.
+  </Step>
+</Steps>
 
-Now that you have your docs running, explore these key features:
+## Step 3: Send Custom Events
 
-<CardGroup cols={2}>
+You can also send custom events programmatically using the SDK.
 
-<Card title="Write Content" icon="pen-to-square" href="/essentials/markdown">
-  Learn MDX syntax and start writing your documentation.
-</Card>
+<CodeGroup>
 
-<Card title="Customize style" icon="palette" href="/essentials/settings">
-  Make your docs match your brand perfectly.
-</Card>
+```typescript Example Usage
+import { SlungClient } from "@slunghq/client";
 
-<Card title="Add code examples" icon="square-code" href="/essentials/code">
-  Include syntax-highlighted code blocks.
-</Card>
+const client = new SlungClient("ws://127.0.0.1:2077");
+await client.connect();
 
-<Card title="API documentation" icon="code" href="/api-reference/introduction">
-  Auto-generate API docs from OpenAPI specs.
-</Card>
+// Send a single event
+client.sendEvent({
+  value: 42.5,
+  timestamp: Date.now() * 1000, // microseconds
+  series: "temperature",
+  tags: ["sensor=1", "location=warehouse"]
+});
+```
 
-</CardGroup>
+```typescript Simulated Stream
+import { SlungClient } from "@slunghq/client";
+
+const client = new SlungClient();
+await client.connect();
+
+// Start a simulated stream
+const stop = client.startSimulatedStream({
+  intervalMs: 10,
+  initialValue: 90,
+  jitter: 1.2,
+  series: "temp",
+  tags: ["sensor=1", "env=dev", "service=api"]
+});
+
+// Stop the stream when done
+stop();
+```
+
+```typescript Batch Ingestion
+import { SlungClient, nowUnixMicros } from "@slunghq/client";
+
+const client = new SlungClient();
+await client.connect();
+
+const events = [
+  { value: 20.5, timestamp: nowUnixMicros(), series: "temp", tags: ["sensor=1"] },
+  { value: 21.3, timestamp: nowUnixMicros(), series: "temp", tags: ["sensor=1"] },
+  { value: 19.8, timestamp: nowUnixMicros(), series: "temp", tags: ["sensor=1"] }
+];
+
+for (const event of events) {
+  client.sendEvent(event);
+}
+```
+
+</CodeGroup>
 
 <Note>
-  **Need help?** See our [full documentation](https://mintlify.com/docs) or join our [community](https://mintlify.com/community).
+  **Wire Protocol**: Events are encoded as little-endian binary frames:
+  
+  ```text
+  [timestamp:i64][value:f64][series_len:u16][tag_count:u16][series_utf8][tag_len:u16+tag_utf8]...
+  ```
+  
+  Timestamps must be Unix epoch microseconds.
 </Note>
+
+## Step 4: Query Your Data
+
+Slung provides a powerful query DSL for retrieving and aggregating data.
+
+### Query Syntax
+
+Queries follow this format:
+
+```text
+OP:SERIES:[TAGS]:[RANGE]
+```
+
+- **OP**: Aggregation operation (AVG, SUM, MIN, MAX, COUNT) - optional
+- **SERIES**: Series name (e.g., `temp`, `cpu.usage`)
+- **TAGS**: Tag filters with boolean logic (AND, OR, NOT)
+- **RANGE**: Time range (optional) - `[start,end]` in microseconds or relative units
+
+### Query Examples
+
+<CodeGroup>
+
+```text Average Value
+AVG:temp:[sensor=1]:[1h,now]
+```
+
+```text Sum with Multiple Tags
+SUM:requests:[service=api AND env=prod]:[30m,now]
+```
+
+```text Count with OR Logic
+COUNT:errors:[severity=high OR severity=critical]:[1d,now]
+```
+
+```text Min/Max
+MIN:temp:[sensor=1]
+MAX:temp:[sensor=1 AND env=prod]:[7d,now]
+```
+
+```text NOT Operator
+AVG:cpu.total:[env=prod AND NOT host=test]:[2h,now]
+```
+
+</CodeGroup>
+
+### Time Range Units
+
+Supported time units for relative ranges:
+
+- **s, sec, second(s)**: Seconds
+- **m, min, minute(s)**: Minutes  
+- **h, hr, hour(s)**: Hours
+- **d, day(s)**: Days
+- **w, wk, week(s)**: Weeks
+
+<Tip>
+  Use `now` to reference the current time: `[1h,now]` queries the last hour.
+</Tip>
+
+## Step 5: Build a Workflow (Optional)
+
+For advanced use cases, create custom workflows that react to events in real-time.
+
+<CodeGroup>
+
+```rust Anomaly Detection
+use slung::prelude::*;
+
+#[main]
+fn main() -> Result<()> {
+    // Subscribe to live stream updates
+    let handle = query_live("AVG:temp:[sensor=1]")?;
+    poll_handle(handle, on_event, 100.0)?;
+    
+    Ok(())
+}
+
+fn on_event(event: Event, alert_threshold: f64) -> Result<()> {
+    if event.value > alert_threshold {
+        println!("ALERT: temp={} at {}", event.value, event.timestamp);
+        
+        // Write back to all connected producers
+        for producer in event.producers {
+            writeback_ws(producer, "ALERT: threshold exceeded")?;
+        }
+    }
+    
+    Ok(())
+}
+```
+
+```rust Historical Query
+use slung::prelude::*;
+
+#[main]
+fn main() -> Result<()> {
+    // Query historical data
+    let results = query_history(
+        "AVG:temp:[sensor=1 AND env=prod]:[1d,now]"
+    )?;
+    
+    println!("Average temp over last 24h: {}", results.value);
+    
+    Ok(())
+}
+```
+
+</CodeGroup>
+
+<Note>
+  Workflows are compiled to WebAssembly and executed by Slung's WASM runtime. See the [Workflows guide](/workflows/getting-started) for more details.
+</Note>
+
+## Verify the Setup
+
+Check that everything is working:
+
+<Steps>
+  <Step title="Health check">
+    ```bash
+    curl http://localhost:2077/health
+    ```
+    
+    Should return:
+    ```json
+    {
+      "status": "ok"
+    }
+    ```
+  </Step>
+
+  <Step title="Check data ingestion">
+    After running the simulated stream for a few seconds, stop it and check the data directory:
+    
+    ```bash
+    ls -lh demo/
+    ```
+    
+    You should see TSM files being created.
+  </Step>
+</Steps>
+
+## Benchmarking
+
+Test Slung's performance with the built-in benchmark:
+
+```bash
+cd sdks/client/typescript
+
+# Ingest 1M events with 2000 per batch
+pnpm run example:benchmark -- --count 1000000 --batch 2000 --series temp --tags sensor=1,env=bench
+
+# Duration-based benchmark (30 seconds)
+pnpm run example:benchmark -- --duration 30 --batch 2000 --series temp --tags sensor=1,env=bench --linger-ms 3000
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Core Concepts" icon="book" href="/concepts/overview">
+    Learn about Slung's data model and architecture
+  </Card>
+  
+  <Card title="Query Syntax" icon="code" href="/querying/query-syntax">
+    Master the query DSL with advanced examples
+  </Card>
+  
+  <Card title="Build Workflows" icon="microchip" href="/workflows/getting-started">
+    Create real-time workflows with the Rust SDK
+  </Card>
+  
+  <Card title="Client SDKs" icon="terminal" href="/sdks/typescript-client">
+    Explore the TypeScript client SDK API reference
+  </Card>
+</CardGroup>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Connection refused error">
+    Make sure the Slung server is running on port 2077:
+    
+    ```bash
+    netstat -an | grep 2077
+    ```
+    
+    Or specify a different URL:
+    
+    ```bash
+    SLUNG_WS_URL=ws://127.0.0.1:2077 pnpm run example:simulated
+    ```
+  </Accordion>
+
+  <Accordion title="Build fails with Zig errors">
+    Ensure you're using Zig 0.15.2 or higher:
+    
+    ```bash
+    zig version
+    ```
+    
+    Use the Nix development shell for the correct version:
+    
+    ```bash
+    nix develop
+    zig version
+    ```
+  </Accordion>
+
+  <Accordion title="TypeScript client errors">
+    Make sure dependencies are installed:
+    
+    ```bash
+    cd sdks/client/typescript
+    pnpm install
+    ```
+    
+    Check that the server is accepting connections:
+    
+    ```bash
+    curl http://localhost:2077/health
+    ```
+  </Accordion>
+</AccordionGroup>

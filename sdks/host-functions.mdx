@@ -1,0 +1,314 @@
+---
+title: Host Function Reference
+description: Low-level host function ABI for Slung workflows
+---
+
+This reference documents the low-level host functions that workflows call from WebAssembly. Most users should use the high-level Rust SDK wrappers instead.
+
+## Overview
+
+Workflows execute in a WebAssembly sandbox and communicate with the Slung host through imported functions. These functions use a `Region`-based memory protocol for passing non-primitive data.
+
+## Memory Protocol
+
+The host and guest exchange data using the `Region` struct:
+
+```rust
+#[repr(C)]
+pub struct Region {
+    offset: usize,
+    capacity: usize,
+    length: usize,
+}
+```
+
+Guest modules export `allocate()` and `deallocate()` functions for the host to manage memory:
+
+```rust
+extern "C" fn allocate(capacity: usize) -> usize
+extern "C" fn deallocate(region_addr: usize)
+```
+
+## Host Functions
+
+### u_query_live
+
+```c
+uint64_t u_query_live(usize filter_ptr)
+```
+
+Register a live query with the host.
+
+<ParamField path="filter_ptr" type="usize" required>
+  Guest pointer to a `Region` containing UTF-8 filter bytes
+</ParamField>
+
+#### Returns
+
+Query handle (`u64`), or `0` on failure.
+
+#### Usage
+
+```rust
+let filter = Region::build(filter.as_bytes());
+let filter_ptr = &*filter as *const Region;
+let handle = unsafe { u_query_live(filter_ptr as usize) };
+```
+
+---
+
+### u_query_history
+
+```c
+double u_query_history(usize filter_ptr)
+```
+
+Execute a historical aggregation query.
+
+<ParamField path="filter_ptr" type="usize" required>
+  Guest pointer to a `Region` containing UTF-8 filter bytes
+</ParamField>
+
+#### Returns
+
+Aggregated value (`f64`). Returns `0.0` on failure or for valid zero results.
+
+#### Usage
+
+```rust
+let filter = Region::build(filter.as_bytes());
+let filter_ptr = &*filter as *const Region;
+let result = unsafe { u_query_history(filter_ptr as usize) };
+```
+
+---
+
+### u_poll_handle
+
+```c
+usize u_poll_handle(uint64_t handle)
+```
+
+Poll a live query handle for the next event.
+
+<ParamField path="handle" type="uint64_t" required>
+  Query handle returned by `u_query_live`
+</ParamField>
+
+#### Returns
+
+Guest pointer to a `Region` containing JSON event data, or `0` if no event is available.
+
+#### Usage
+
+```rust
+let data_ptr = unsafe { u_poll_handle(handle) };
+
+if data_ptr != 0 {
+    let data = unsafe { Region::consume(data_ptr as *mut Region) };
+    let event: Event = serde_json::from_slice(&data)?;
+}
+```
+
+---
+
+### u_free_handle
+
+```c
+uint32_t u_free_handle(uint64_t handle)
+```
+
+Free a live query handle and release host resources.
+
+<ParamField path="handle" type="uint64_t" required>
+  Query handle to free
+</ParamField>
+
+#### Returns
+
+`0` on success, non-zero on failure.
+
+#### Usage
+
+```rust
+let result = unsafe { u_free_handle(handle) };
+if result != 0 {
+    return Err(std::io::Error::other("Failed to free handle"));
+}
+```
+
+---
+
+### u_write_event
+
+```c
+uint32_t u_write_event(usize timestamp_ptr, usize value_ptr, usize tags_ptr)
+```
+
+Write a new event to the host.
+
+<ParamField path="timestamp_ptr" type="usize" required>
+  Guest pointer to a `Region` containing UTF-8 timestamp string
+</ParamField>
+
+<ParamField path="value_ptr" type="usize" required>
+  Guest pointer to a `Region` containing UTF-8 value string
+</ParamField>
+
+<ParamField path="tags_ptr" type="usize" required>
+  Guest pointer to a `Region` containing UTF-8 CSV tags
+</ParamField>
+
+#### Returns
+
+`0` on success, non-zero on failure.
+
+#### Usage
+
+```rust
+let timestamp = Region::build(timestamp.to_string().as_bytes());
+let value = Region::build(value.to_string().as_bytes());
+let tags = Region::build(tags.join(",").as_bytes());
+
+let result = unsafe {
+    u_write_event(
+        &*timestamp as *const Region as usize,
+        &*value as *const Region as usize,
+        &*tags as *const Region as usize
+    )
+};
+```
+
+---
+
+### u_writeback_ws
+
+```c
+uint32_t u_writeback_ws(uint64_t producer_ptr, usize data_ptr)
+```
+
+Send data to a WebSocket producer connection.
+
+<ParamField path="producer_ptr" type="uint64_t" required>
+  Producer connection ID
+</ParamField>
+
+<ParamField path="data_ptr" type="usize" required>
+  Guest pointer to a `Region` containing data to send
+</ParamField>
+
+#### Returns
+
+`0` on success, non-zero on failure.
+
+#### Usage
+
+```rust
+let data = Region::build(data.as_bytes());
+let result = unsafe {
+    u_writeback_ws(destination, &*data as *const Region as usize)
+};
+```
+
+---
+
+### u_writeback_http
+
+```c
+usize u_writeback_http(usize url_ptr, usize data_ptr, uint32_t method_ptr)
+```
+
+Send an HTTP request through the host.
+
+<ParamField path="url_ptr" type="usize" required>
+  Guest pointer to a `Region` containing UTF-8 URL
+</ParamField>
+
+<ParamField path="data_ptr" type="usize" required>
+  Guest pointer to a `Region` containing request body
+</ParamField>
+
+<ParamField path="method_ptr" type="uint32_t" required>
+  HTTP method: `0` = GET, `1` = POST, `2` = PUT, `3` = DELETE
+</ParamField>
+
+#### Returns
+
+Guest pointer to a response `Region`, or `0` if no response body is available or the request fails.
+
+#### Usage
+
+```rust
+let url = Region::build(destination.as_bytes());
+let data = Region::build(data.as_bytes());
+let method = 1; // POST
+
+let result = unsafe {
+    u_writeback_http(
+        &*url as *const Region as usize,
+        &*data as *const Region as usize,
+        method
+    )
+};
+
+if result != 0 {
+    let body = unsafe { Region::consume(result as *mut Region) };
+}
+```
+
+---
+
+## Region Utilities
+
+### Region::build()
+
+```rust
+pub fn build(data: &[u8]) -> Box<Region>
+```
+
+Create a Region describing an existing byte slice. Does NOT take ownership - the host must NOT call `deallocate` on this region.
+
+---
+
+### Region::release_buffer()
+
+```rust
+pub fn release_buffer(data: Vec<u8>) -> *mut Region
+```
+
+Consume a Vec and return a Region pointer. The host MUST call `deallocate` to free both the Region and the Vec memory.
+
+---
+
+### Region::consume()
+
+```rust
+pub unsafe fn consume(ptr: *mut Region) -> Vec<u8>
+```
+
+Consume a Region pointer and return the owned Vec. Frees the Region struct but captures ownership of the referenced memory.
+
+---
+
+## Best Practices
+
+<Warning>
+Direct use of host functions requires careful memory management. Use the high-level Rust SDK wrappers unless you need low-level control.
+</Warning>
+
+1. Use `Region::build()` for passing data to the host
+2. Use `Region::consume()` for receiving data from the host
+3. Never manually free regions created with `Region::build()`
+4. Always free regions returned by host functions
+5. Check for null/zero pointers before consuming regions
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Workflow API Reference" icon="code" href="/sdks/workflow-api">
+    High-level Rust SDK API documentation
+  </Card>
+  <Card title="Rust Workflow Guide" icon="book" href="/sdks/rust-workflow">
+    Building workflows with the Rust SDK
+  </Card>
+</CardGroup>

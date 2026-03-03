@@ -1,0 +1,438 @@
+---
+title: "Installation"
+description: "Build Slung from source using Zig and Nix"
+---
+
+## Prerequisites
+
+Before installing Slung, ensure you have the following tools installed:
+
+<CardGroup cols={2}>
+  <Card title="Zig" icon="zig" href="https://ziglang.org/">
+    Zig compiler version 0.15.2 or higher
+  </Card>
+  
+  <Card title="Nix" icon="snowflake" href="https://nixos.org/">
+    Nix package manager with flakes enabled
+  </Card>
+</CardGroup>
+
+### Hardware Requirements
+
+- **RAM**: Minimum 1 GB
+- **CPU**: At least 1 free core
+- **Storage**: Space for data (approximately 8.7 MB per 1M events)
+
+<Note>
+  For production workloads, 4 GB+ RAM and multiple CPU cores are recommended.
+</Note>
+
+## Build from Source
+
+<Steps>
+  <Step title="Clone the repository">
+    Clone the Slung repository from GitHub:
+    
+    ```bash
+    git clone https://github.com/slunghq/slung
+    cd slung
+    ```
+  </Step>
+
+  <Step title="Enter the Nix development shell">
+    The Nix flake provides all required dependencies:
+    
+    ```bash
+    nix develop
+    ```
+    
+    This creates a development environment with:
+    - Zig 0.15.2 from the zig-overlay
+    - pkg-config for library linking
+    - entr and watchexec for file watching (optional)
+    
+    <Tip>
+      You should see a message showing the Zig version and available commands.
+    </Tip>
+  </Step>
+
+  <Step title="Build with release optimizations">
+    Build Slung in ReleaseFast mode for maximum performance:
+    
+    ```bash
+    nix develop -c zig build --release=fast
+    ```
+    
+    Or if you're already in the Nix shell:
+    
+    ```bash
+    zig build --release=fast
+    ```
+    
+    The compiled binary will be located at `./zig-out/bin/slung`.
+  </Step>
+
+  <Step title="Copy the binary">
+    For convenience, copy the binary to the project root:
+    
+    ```bash
+    cp ./zig-out/bin/slung .
+    ```
+  </Step>
+
+  <Step title="Run Slung">
+    Start the server:
+    
+    ```bash
+    ./slung
+    ```
+    
+    You should see:
+    
+    ```text
+    Slung server listening on http://0.0.0.0:2077
+    ```
+  </Step>
+</Steps>
+
+## Build Options
+
+Slung's build system supports multiple targets and optimization levels.
+
+### Optimization Modes
+
+<CodeGroup>
+
+```bash Debug (Fast compilation)
+zig build
+```
+
+```bash ReleaseSafe (Safety checks + optimizations)
+zig build --release=safe
+```
+
+```bash ReleaseFast (Maximum performance)
+zig build --release=fast
+```
+
+```bash ReleaseSmall (Smallest binary)
+zig build --release=small
+```
+
+</CodeGroup>
+
+<Tip>
+  Use `--release=fast` for production deployments to achieve the best performance (1.2M+ WPS).
+</Tip>
+
+### Available Build Targets
+
+The `build.zig` file defines several build targets:
+
+<Tabs>
+  <Tab title="Main Server">
+    Build and run the main Slung server:
+    
+    ```bash
+    zig build run
+    ```
+    
+    Dependencies:
+    - **zio**: Async I/O runtime
+    - **dusty**: HTTP and WebSocket handling
+    - **zware**: WebAssembly runtime
+  </Tab>
+
+  <Tab title="Tests">
+    Run the test suite:
+    
+    ```bash
+    zig build test
+    ```
+    
+    Tests cover:
+    - Query DSL parsing and execution
+    - TSM tree operations
+    - Data structures (skip list, Bloom filter, bitmap)
+  </Tab>
+
+  <Tab title="Benchmarks">
+    Run performance benchmarks:
+    
+    ```bash
+    # Millions benchmark
+    zig build millions
+    
+    # Billions benchmark (requires more time)
+    zig build billions
+    ```
+    
+    These benchmarks use CodSpeed for performance profiling.
+  </Tab>
+</Tabs>
+
+## Development Workflow
+
+The Nix development shell includes helper scripts for development.
+
+### Available Commands
+
+Once in the development shell:
+
+<CodeGroup>
+
+```bash Build and run
+zig build run
+```
+
+```bash Watch and auto-rebuild
+./zig-watch
+```
+
+```bash Watch and auto-test
+./zig-watch-test
+```
+
+</CodeGroup>
+
+### File Watching
+
+The development shell automatically creates scripts for file watching:
+
+<Tabs>
+  <Tab title="Auto-rebuild on changes">
+    ```bash
+    ./zig-watch
+    ```
+    
+    Watches all `*.zig` files in the `src` directory and automatically rebuilds and runs when files change.
+  </Tab>
+
+  <Tab title="Auto-test on changes">
+    ```bash
+    ./zig-watch-test
+    ```
+    
+    Watches all `*.zig` files and automatically runs tests when files change.
+  </Tab>
+</Tabs>
+
+<Note>
+  These scripts use `entr` to watch for file changes. Press `Ctrl+C` to stop watching.
+</Note>
+
+## Project Structure
+
+Understanding the codebase structure:
+
+```text
+slung/
+├── src/
+│   ├── main.zig          # Server entry point and WebSocket handling
+│   ├── query.zig         # Query DSL parser and executor
+│   ├── tsm/
+│   │   ├── tsm.zig      # TSM tree implementation
+│   │   ├── gorilla.zig  # Gorilla compression
+│   │   ├── entry.zig    # Disk entry format
+│   │   └── cache.zig    # In-memory cache
+│   ├── ds/
+│   │   ├── skiplist.zig # Skip list data structure
+│   │   ├── bloom.zig    # Bloom filter
+│   │   └── bitmap.zig   # Bitmap operations
+│   └── host/
+│       ├── host.zig     # WASM host interface
+│       └── execute.zig  # WASM execution
+├── sdks/
+│   ├── client/
+│   │   └── typescript/  # TypeScript client SDK
+│   └── workflow/
+│       └── rust/        # Rust workflow SDK
+├── build.zig            # Build configuration
+├── build.zig.zon        # Dependencies
+├── flake.nix            # Nix development environment
+└── flake.lock           # Locked Nix dependencies
+```
+
+## Dependencies
+
+Slung's dependencies are managed in `build.zig.zon`:
+
+<Tabs>
+  <Tab title="Runtime Dependencies">
+    - **zio**: Async I/O runtime for concurrent operations
+    - **dusty**: HTTP server and WebSocket protocol implementation
+    - **zware**: WebAssembly runtime for executing workflows
+  </Tab>
+
+  <Tab title="Development Dependencies">
+    - **codspeed**: Performance benchmarking framework
+    - **zig-overlay** (Nix): Provides Zig 0.15.2
+  </Tab>
+</Tabs>
+
+## Troubleshooting
+
+<AccordionGroup>
+  <Accordion title="Nix flakes not enabled" icon="snowflake">
+    If you see an error about experimental features, enable flakes:
+    
+    ```bash
+    mkdir -p ~/.config/nix
+    echo "experimental-features = nix-command flakes" >> ~/.config/nix/nix.conf
+    ```
+    
+    Or use the flag directly:
+    
+    ```bash
+    nix --experimental-features 'nix-command flakes' develop
+    ```
+  </Accordion>
+
+  <Accordion title="Wrong Zig version" icon="triangle-exclamation">
+    Verify you're using Zig 0.15.2:
+    
+    ```bash
+    zig version
+    ```
+    
+    If the version is incorrect, make sure you're in the Nix development shell:
+    
+    ```bash
+    nix develop
+    zig version  # Should show 0.15.2
+    ```
+  </Accordion>
+
+  <Accordion title="Build fails with linker errors" icon="link-slash">
+    Ensure all dependencies are available in the Nix shell:
+    
+    ```bash
+    nix develop
+    zig build clean
+    zig build --release=fast
+    ```
+    
+    If the issue persists, try cleaning the Zig cache:
+    
+    ```bash
+    rm -rf zig-cache zig-out
+    zig build --release=fast
+    ```
+  </Accordion>
+
+  <Accordion title="Permission denied when running binary" icon="lock">
+    Make sure the binary is executable:
+    
+    ```bash
+    chmod +x ./zig-out/bin/slung
+    ```
+    
+    Or use the copied binary:
+    
+    ```bash
+    chmod +x ./slung
+    ./slung
+    ```
+  </Accordion>
+
+  <Accordion title="Port 2077 already in use" icon="plug">
+    Check if another process is using port 2077:
+    
+    ```bash
+    lsof -i :2077
+    ```
+    
+    Kill the process or use a different port (note: port configuration is currently hardcoded in `src/main.zig:388`).
+  </Accordion>
+</AccordionGroup>
+
+## Verifying the Installation
+
+Confirm Slung is working correctly:
+
+<Steps>
+  <Step title="Check the binary">
+    ```bash
+    ls -lh ./slung
+    ```
+    
+    The binary should be around 2-5 MB depending on optimization level.
+  </Step>
+
+  <Step title="Start the server">
+    ```bash
+    ./slung
+    ```
+    
+    Look for the startup message:
+    ```text
+    Slung server listening on http://0.0.0.0:2077
+    ```
+  </Step>
+
+  <Step title="Test the health endpoint">
+    In another terminal:
+    
+    ```bash
+    curl http://localhost:2077/health
+    ```
+    
+    Should return:
+    ```json
+    {
+      "status": "ok"
+    }
+    ```
+  </Step>
+
+  <Step title="Check WebSocket connectivity">
+    Try connecting with a WebSocket client:
+    
+    ```bash
+    # Using websocat (install with: cargo install websocat)
+    websocat ws://localhost:2077/
+    ```
+    
+    The connection should open successfully.
+  </Step>
+</Steps>
+
+## Next Steps
+
+Now that Slung is installed:
+
+<CardGroup cols={2}>
+  <Card title="Quickstart Tutorial" icon="rocket" href="/quickstart">
+    Send your first events and run queries
+  </Card>
+  
+  <Card title="Core Concepts" icon="book" href="/concepts/overview">
+    Learn about Slung's architecture and data model
+  </Card>
+  
+  <Card title="Client SDKs" icon="code" href="/sdks/typescript-client">
+    Install and use the TypeScript client SDK
+  </Card>
+  
+  <Card title="Performance Tuning" icon="gauge-high" href="/architecture/performance">
+    Optimize Slung for your workload
+  </Card>
+</CardGroup>
+
+## Building for Production
+
+<Warning>
+  Slung is currently in active development and not recommended for production use. The following is provided for future reference.
+</Warning>
+
+For production deployments:
+
+1. **Build with ReleaseFast**: `zig build --release=fast`
+2. **Use a process manager**: systemd, supervisord, or Docker
+3. **Configure storage**: Ensure sufficient disk space for TSM files
+4. **Monitor memory**: Set up memory alerts (Slung uses ~575 MiB for 1B events)
+5. **Enable logging**: Capture logs for debugging and monitoring
+
+<Tip>
+  Consider running Slung behind a reverse proxy (nginx, Caddy) for TLS termination and load balancing.
+</Tip>

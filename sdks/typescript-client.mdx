@@ -1,0 +1,131 @@
+---
+title: TypeScript Client SDK
+description: Stream events to Slung from TypeScript applications
+---
+
+The TypeScript client SDK provides a simple interface for sending events to Slung over WebSocket connections.
+
+## Installation
+
+Install the SDK using npm:
+
+```bash
+npm install @slung/client
+```
+
+## Quick Start
+
+Connect to Slung and send events:
+
+```typescript
+import { SlungClient } from "@slung/client";
+
+const client = new SlungClient("ws://127.0.0.1:2077");
+await client.connect();
+
+client.sendEvent({
+  value: 23.5,
+  timestamp: Date.now() * 1000, // microseconds
+  series: "temp",
+  tags: ["sensor=1", "env=prod"]
+});
+
+client.close();
+```
+
+## Simulated Streaming
+
+For testing and development, use the built-in simulated stream:
+
+```typescript
+import { SlungClient } from "@slung/client";
+
+const client = new SlungClient();
+await client.connect();
+
+const stop = client.startSimulatedStream({
+  intervalMs: 10,
+  initialValue: 90,
+  jitter: 1.2,
+  series: "temp",
+  tags: ["sensor=1", "env=dev", "service=api"]
+});
+
+// Stop the stream when done
+process.on("SIGINT", () => {
+  stop();
+  client.close(1000, "shutdown");
+  process.exit(0);
+});
+```
+
+## Types
+
+### SlungEvent
+
+Represents a single event to send to Slung:
+
+```typescript
+type SlungEvent = {
+  value: number;        // Numeric value
+  timestamp: number;    // Unix timestamp in microseconds
+  series: string;       // Series name
+  tags: string[];       // Array of key=value tags
+};
+```
+
+### SimulatedStreamOptions
+
+Configuration for simulated event streams:
+
+```typescript
+type SimulatedStreamOptions = {
+  intervalMs?: number;    // Milliseconds between events (default: 500)
+  initialValue?: number;  // Starting value (default: 20)
+  jitter?: number;        // Random variance magnitude (default: 0.5)
+  series?: string;        // Series name (default: "temp")
+  tags?: string[];        // Tags array (default: ["sensor=1", "env=dev"])
+};
+```
+
+## Wire Protocol Utilities
+
+The SDK exports low-level encoding functions for advanced use cases:
+
+```typescript
+import {
+  createEventBinaryEncoder,
+  encodeEventBinary,
+  decodeEventBinary,
+  nowUnixMicros
+} from "@slung/client";
+
+// Get current timestamp in microseconds
+const timestamp = nowUnixMicros();
+
+// Encode a single event
+const buffer = encodeEventBinary({
+  timestamp,
+  value: 42.0,
+  series: "cpu",
+  tags: ["host=server1"]
+});
+
+// Create a reusable encoder for a specific series
+const encode = createEventBinaryEncoder("temp", ["sensor=1"]);
+const buf = encode(timestamp, 23.5);
+
+// Decode binary event data
+const event = decodeEventBinary(buffer);
+```
+
+## Next Steps
+
+<CardGroup cols={2}>
+  <Card title="Client API Reference" icon="code" href="/sdks/client-api">
+    Detailed API documentation for SlungClient methods
+  </Card>
+  <Card title="Ingestion Guide" icon="upload" href="/ingestion">
+    Learn about event ingestion patterns
+  </Card>
+</CardGroup>

@@ -1,0 +1,299 @@
+---
+title: SlungClient API Reference
+description: Complete API reference for the TypeScript client SDK
+---
+
+## SlungClient
+
+The main client class for connecting to Slung and sending events.
+
+### Constructor
+
+```typescript
+new SlungClient(url?: string)
+```
+
+Create a new SlungClient instance.
+
+<ParamField path="url" type="string" default="ws://127.0.0.1:2077">
+  WebSocket URL of the Slung server
+</ParamField>
+
+#### Example
+
+```typescript
+import { SlungClient } from "@slung/client";
+
+const client = new SlungClient("ws://127.0.0.1:2077");
+```
+
+---
+
+### connect()
+
+```typescript
+async connect(): Promise<void>
+```
+
+Establish a WebSocket connection to the Slung server. This method is idempotent - if already connected, it returns immediately.
+
+#### Returns
+
+Promise that resolves when the connection is established.
+
+#### Throws
+
+Throws an error if the connection fails.
+
+#### Example
+
+```typescript
+try {
+  await client.connect();
+  console.log("Connected to Slung");
+} catch (err) {
+  console.error("Connection failed:", err);
+}
+```
+
+---
+
+### sendEvent()
+
+```typescript
+sendEvent(event: SlungEvent): void
+```
+
+Send a single event to Slung. The event is encoded using the binary wire protocol and transmitted over the WebSocket connection.
+
+<ParamField path="event" type="SlungEvent" required>
+  The event object to send
+</ParamField>
+
+<ParamField path="event.value" type="number" required>
+  Numeric value associated with the event
+</ParamField>
+
+<ParamField path="event.timestamp" type="number" required>
+  Unix timestamp in microseconds. Use `Date.now() * 1000` or the `nowUnixMicros()` helper.
+</ParamField>
+
+<ParamField path="event.series" type="string" required>
+  Series name identifying the metric or measurement
+</ParamField>
+
+<ParamField path="event.tags" type="string[]" required>
+  Array of tags in `key=value` format
+</ParamField>
+
+#### Throws
+
+Throws an error if the WebSocket is not connected. Call `connect()` first.
+
+#### Example
+
+```typescript
+import { nowUnixMicros } from "@slung/client";
+
+client.sendEvent({
+  value: 23.5,
+  timestamp: nowUnixMicros(),
+  series: "temp",
+  tags: ["sensor=1", "location=datacenter", "rack=A1"]
+});
+```
+
+---
+
+### startSimulatedStream()
+
+```typescript
+startSimulatedStream(options?: SimulatedStreamOptions): () => void
+```
+
+Start sending simulated events at regular intervals. Useful for testing, demos, and development.
+
+<ParamField path="options" type="SimulatedStreamOptions">
+  Configuration options for the simulated stream
+</ParamField>
+
+<ParamField path="options.intervalMs" type="number" default={500}>
+  Milliseconds between events
+</ParamField>
+
+<ParamField path="options.initialValue" type="number" default={20}>
+  Starting numeric value
+</ParamField>
+
+<ParamField path="options.jitter" type="number" default={0.5}>
+  Random variance magnitude applied each interval
+</ParamField>
+
+<ParamField path="options.series" type="string" default="temp">
+  Series name for generated events
+</ParamField>
+
+<ParamField path="options.tags" type="string[]" default='["sensor=1", "env=dev"]'>
+  Tags array for generated events
+</ParamField>
+
+#### Returns
+
+A function that stops the simulated stream when called.
+
+#### Example
+
+```typescript
+const stop = client.startSimulatedStream({
+  intervalMs: 10,
+  initialValue: 90,
+  jitter: 1.2,
+  series: "cpu_usage",
+  tags: ["host=server1", "env=prod"]
+});
+
+// Stop after 10 seconds
+setTimeout(() => {
+  stop();
+  console.log("Stopped simulated stream");
+}, 10000);
+```
+
+---
+
+### close()
+
+```typescript
+close(code?: number, reason?: string): void
+```
+
+Close the WebSocket connection to Slung.
+
+<ParamField path="code" type="number">
+  WebSocket close code (e.g., 1000 for normal closure)
+</ParamField>
+
+<ParamField path="reason" type="string">
+  Human-readable reason for closing
+</ParamField>
+
+#### Example
+
+```typescript
+// Normal closure
+client.close(1000, "shutdown");
+
+// Simple close
+client.close();
+```
+
+---
+
+## Utility Functions
+
+### nowUnixMicros()
+
+```typescript
+function nowUnixMicros(): number
+```
+
+Returns the current Unix timestamp in microseconds.
+
+#### Returns
+
+Current time as microseconds since Unix epoch.
+
+#### Example
+
+```typescript
+import { nowUnixMicros } from "@slung/client";
+
+const timestamp = nowUnixMicros();
+console.log(timestamp); // e.g., 1709481234567890
+```
+
+---
+
+### encodeEventBinary()
+
+```typescript
+function encodeEventBinary(event: WireEvent): Buffer
+```
+
+Encode an event to Slung's binary wire format.
+
+<ParamField path="event" type="WireEvent" required>
+  Event to encode
+</ParamField>
+
+#### Returns
+
+Buffer containing the encoded event data.
+
+#### Example
+
+```typescript
+import { encodeEventBinary } from "@slung/client";
+
+const buffer = encodeEventBinary({
+  timestamp: Date.now() * 1000,
+  value: 42.0,
+  series: "requests",
+  tags: ["method=GET", "status=200"]
+});
+```
+
+---
+
+### decodeEventBinary()
+
+```typescript
+function decodeEventBinary(buf: Buffer): WireEvent | null
+```
+
+Decode a binary buffer to a WireEvent object.
+
+<ParamField path="buf" type="Buffer" required>
+  Buffer containing encoded event data
+</ParamField>
+
+#### Returns
+
+Decoded WireEvent object, or `null` if the buffer is invalid.
+
+---
+
+### createEventBinaryEncoder()
+
+```typescript
+function createEventBinaryEncoder(
+  series: string,
+  tags: string[]
+): (timestamp: number, value: number) => Buffer
+```
+
+Create a reusable encoder function for events with fixed series and tags.
+
+<ParamField path="series" type="string" required>
+  Series name to encode in all events
+</ParamField>
+
+<ParamField path="tags" type="string[]" required>
+  Tags array to encode in all events
+</ParamField>
+
+#### Returns
+
+Encoder function that takes `(timestamp, value)` and returns an encoded Buffer.
+
+#### Example
+
+```typescript
+import { createEventBinaryEncoder } from "@slung/client";
+
+const encode = createEventBinaryEncoder("temp", ["sensor=1", "env=prod"]);
+
+// Reuse the encoder for multiple events
+const buf1 = encode(Date.now() * 1000, 23.5);
+const buf2 = encode(Date.now() * 1000, 24.1);
+```
