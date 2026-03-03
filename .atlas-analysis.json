@@ -1,0 +1,138 @@
+{
+  "projectType": "data-platform",
+  "projectName": "Slung",
+  "projectDescription": "Real-time stream processing platform for temporal data with full historical context.",
+  "theme": "aspen",
+  "primaryColor": "#6366f1",
+  "lightColor": "#818cf8",
+  "darkColor": "#4f46e5",
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Get Started",
+            "pages": [
+              "introduction",
+              "quickstart",
+              "installation"
+            ]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/overview",
+              "concepts/data-model",
+              "concepts/tsm-tree",
+              "concepts/workflows"
+            ]
+          },
+          {
+            "group": "Ingestion",
+            "pages": [
+              "ingestion/overview",
+              "ingestion/websocket-protocol",
+              "ingestion/client-sdks"
+            ]
+          },
+          {
+            "group": "Querying",
+            "pages": [
+              "querying/query-syntax",
+              "querying/aggregations",
+              "querying/time-ranges",
+              "querying/tags"
+            ]
+          },
+          {
+            "group": "Workflows",
+            "pages": [
+              "workflows/overview",
+              "workflows/getting-started",
+              "workflows/live-queries",
+              "workflows/historical-queries",
+              "workflows/writeback"
+            ]
+          },
+          {
+            "group": "Architecture",
+            "pages": [
+              "architecture/overview",
+              "architecture/storage-engine",
+              "architecture/query-engine",
+              "architecture/wasm-runtime",
+              "architecture/performance"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "SDK Reference",
+        "groups": [
+          {
+            "group": "Client SDKs",
+            "pages": [
+              "sdks/typescript-client",
+              "sdks/client-api"
+            ]
+          },
+          {
+            "group": "Workflow SDK",
+            "pages": [
+              "sdks/rust-workflow",
+              "sdks/workflow-api",
+              "sdks/host-functions"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "HTTP API",
+            "pages": [
+              "api/overview",
+              "api/health"
+            ]
+          },
+          {
+            "group": "WebSocket API",
+            "pages": [
+              "api/websocket"
+            ]
+          }
+        ]
+      }
+    ]
+  },
+  "keyFeatures": [
+    "TSM tree storage with Gorilla encoding",
+    "Real-time streaming ingestion via WebSocket",
+    "Query DSL with aggregations (AVG, SUM, MIN, MAX, COUNT)",
+    "WASM-based workflow execution",
+    "Live and historical query support",
+    "Tag-based filtering with boolean logic",
+    "Skip list cache with Bloom filters",
+    "Multi-level compaction",
+    "TypeScript client SDK",
+    "Rust workflow SDK"
+  ],
+  "publicApiSurface": [
+    "GET / - WebSocket endpoint",
+    "POST / - HTTP ingestion endpoint",
+    "GET /health - Health check endpoint",
+    "SlungClient (TypeScript)",
+    "SlungClient.connect()",
+    "SlungClient.sendEvent()",
+    "SlungClient.startSimulatedStream()",
+    "query_live() (Rust)",
+    "query_history() (Rust)",
+    "poll_handle() (Rust)",
+    "write_event() (Rust)",
+    "writeback_ws() (Rust)",
+    "writeback_http() (Rust)",
+    "Query DSL: OP:SERIES:[TAGS]:[RANGE]"
+  ]
+}
